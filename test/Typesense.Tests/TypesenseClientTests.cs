@@ -2505,7 +2505,9 @@ public class TypesenseClientTests : IClassFixture<TypesenseFixture>
                             },
                             null,
                             0.4871443510055542,
-                            null));
+                            null),
+                        options => options.Excluding(hit => hit.VectorDistance));
+                queryObjectResponse.Hits.First().VectorDistance.Should().BeApproximately(0.4871443510055542, 1e-5);
             }
         }
         finally
