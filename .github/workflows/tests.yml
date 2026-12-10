@@ -1,0 +1,37 @@
+name: tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Branches of this repo are tested on push, so pull_request only runs for forks.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    services:
+      typesense:
+        image: typesense/typesense:30.2
+        ports:
+          - 8108:8108
+        env:
+          TYPESENSE_API_KEY: key
+          TYPESENSE_DATA_DIR: /tmp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        id: setup-dotnet
+        with:
+          dotnet-version: 10.0.x
+      # The runner also has newer SDKs, and dotnet picks the highest one.
+      - name: Pin the SDK
+        run: echo '{"sdk":{"version":"${{ steps.setup-dotnet.outputs.dotnet-version }}"}}' > global.json
+      - run: dotnet --version
+      - run: dotnet build
+      - name: Wait for Typesense
+        run: timeout 60 bash -c 'until curl -sf localhost:8108/health; do sleep 1; done'
+      - run: dotnet test --no-build
