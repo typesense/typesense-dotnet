@@ -2539,7 +2539,7 @@ public class TypesenseClientTests : IClassFixture<TypesenseFixture>
     [Fact, TestPriority(44)]
     public async Task Can_create_snapshot()
     {
-        var response = await _client.CreateSnapshot("/my_snapshot_path");
+        var response = await _client.CreateSnapshot("/tmp/my_snapshot_path");
 
         using (var scope = new AssertionScope())
         {
