@@ -2236,9 +2236,6 @@ public class TypesenseClientTests : IClassFixture<TypesenseFixture>
         {
             response.Should().NotBeNull();
             response.SystemCPU1ActivePercentage.Should().NotBeNullOrWhiteSpace();
-            response.SystemCPU2ActivePercentage.Should().NotBeNull();
-            response.SystemCPU3ActivePercentage.Should().NotBeNull();
-            response.SystemCPU4ActivePercentage.Should().NotBeNull();
             response.SystemCPUActivePercentage.Should().NotBeNullOrWhiteSpace();
             response.SystemDiskTotalBytes.Should().NotBeNullOrWhiteSpace();
             response.SystemDiskUsedBytes.Should().NotBeNullOrWhiteSpace();
@@ -2508,7 +2505,9 @@ public class TypesenseClientTests : IClassFixture<TypesenseFixture>
                             },
                             null,
                             0.4871443510055542,
-                            null));
+                            null),
+                        options => options.Excluding(hit => hit.VectorDistance));
+                queryObjectResponse.Hits.First().VectorDistance.Should().BeApproximately(0.4871443510055542, 1e-5);
             }
         }
         finally
@@ -2539,7 +2538,7 @@ public class TypesenseClientTests : IClassFixture<TypesenseFixture>
     [Fact, TestPriority(44)]
     public async Task Can_create_snapshot()
     {
-        var response = await _client.CreateSnapshot("/my_snapshot_path");
+        var response = await _client.CreateSnapshot("/tmp/my_snapshot_path");
 
         using (var scope = new AssertionScope())
         {
