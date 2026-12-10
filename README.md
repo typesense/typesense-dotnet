@@ -467,3 +467,14 @@ To run integration tests, you can execute Typesense in a docker container by usi
 ```sh
 docker run -p 8108:8108 -v/tmp/data:/data typesense/typesense:30.2 --data-dir /data --api-key=key
 ```
+
+### Using Nix
+
+The repository has a Nix flake for Apple Silicon Macs and Linux. Its shell has the .NET 10 SDK, the .NET 8 runtime and Typesense 30.2, so you can start Typesense without docker:
+
+```sh
+nix develop
+typesense-server --data-dir "$(mktemp -d)" --api-key=key
+```
+
+Then run `dotnet test` from a second `nix develop` shell. Typesense builds for macOS don't report CPU metrics, so `Can_retrieve_metrics` fails against a server started this way on a Mac. Use the docker container for that test.
