@@ -65,13 +65,17 @@ workflows:
       - build-app:
           filters:
             tags:
-              only: /.*/
+              only: /^[0-9].*/
+            branches:
+              ignore: /.*/
       - test-app:
           requires:
             - build-app
           filters:
             tags:
-              only: /.*/
+              only: /^[0-9].*/
+            branches:
+              ignore: /.*/
       - publish-nuget:
           context: nuget
           requires:
