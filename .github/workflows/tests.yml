@@ -24,8 +24,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
+        id: setup-dotnet
         with:
           dotnet-version: 10.0.x
+      # The runner also has newer SDKs, and dotnet picks the highest one.
+      - name: Pin the SDK
+        run: echo '{"sdk":{"version":"${{ steps.setup-dotnet.outputs.dotnet-version }}"}}' > global.json
+      - run: dotnet --version
       - run: dotnet build
       - name: Wait for Typesense
         run: timeout 60 bash -c 'until curl -sf localhost:8108/health; do sleep 1; done'
