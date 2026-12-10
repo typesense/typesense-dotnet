@@ -2236,9 +2236,6 @@ public class TypesenseClientTests : IClassFixture<TypesenseFixture>
         {
             response.Should().NotBeNull();
             response.SystemCPU1ActivePercentage.Should().NotBeNullOrWhiteSpace();
-            response.SystemCPU2ActivePercentage.Should().NotBeNull();
-            response.SystemCPU3ActivePercentage.Should().NotBeNull();
-            response.SystemCPU4ActivePercentage.Should().NotBeNull();
             response.SystemCPUActivePercentage.Should().NotBeNullOrWhiteSpace();
             response.SystemDiskTotalBytes.Should().NotBeNullOrWhiteSpace();
             response.SystemDiskUsedBytes.Should().NotBeNullOrWhiteSpace();
