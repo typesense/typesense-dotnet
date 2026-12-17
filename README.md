@@ -2,9 +2,37 @@
 
 .net client for [Typesense.](https://github.com/typesense/typesense)
 
+[Typesense](https://typesense.org) is an open source search engine for developers and AI agents. It combines typo-tolerant keyword search with vector, semantic, hybrid, and geo search through one REST API. The quickest way to get a server is [Typesense Cloud](https://cloud.typesense.org), which runs it as a managed cluster. The server is open source, so you can also self-host it.
+
 You can get the NuGet package [here.](https://www.nuget.org/packages/Typesense/)
 
+```shell
+dotnet add package Typesense
+```
+
 Feel free to make issues or create pull requests if you find any bugs or there are missing features.
+
+## Documentation
+
+- [Typesense API reference](https://typesense.org/docs/latest/api/): every endpoint.
+- [Build a search application](https://typesense.org/docs/guide/building-a-search-application.html): a walk-through from creating a collection to the first search.
+- [llms.txt](https://typesense.org/docs/llms.txt): an index of the documentation for LLMs and coding agents. [llms-full.txt](https://typesense.org/docs/llms-full.txt) has the whole documentation in one file.
+
+## Get a Typesense server
+
+To use this client you need a Typesense host and an API key.
+
+- **Typesense Cloud:** a managed cluster, with no servers to run or upgrade. [Create a cluster](https://cloud.typesense.org), then generate API keys from the cluster's page. Your nodes look like `xxx.a1.typesense.net`, on port `443` over `https`. A new account can start with a free-tier cluster.
+- **Self-hosted:** run the open source server on your own infrastructure. With Docker:
+
+  ```shell
+  docker run -p 127.0.0.1:8108:8108 -v "$(pwd)/typesense-data:/data" typesense/typesense:30.2 \
+    --data-dir /data --api-key=xyz --enable-cors
+  ```
+
+  Your node is then `localhost`, on port `8108` over `http`. See the [installation guide](https://typesense.org/docs/guide/install-typesense.html) for packages and binaries.
+
+Both run the same server and API, so this client works the same with either.
 
 ## Setup
 
@@ -15,13 +43,14 @@ If you are using externally hosted Typesense, like Typesense Cloud, it is recomm
 var provider = new ServiceCollection()
     .AddTypesenseClient(config =>
     {
-        config.ApiKey = "mysecretapikey";
-        config.SearchApiKey = "mysearchonlyapikey"; // optional
+        config.ApiKey = "YOUR_API_KEY";
+        config.SearchApiKey = "YOUR_SEARCH_ONLY_API_KEY"; // optional
         config.Nodes = new List<Node>
         {
-            new Node("localhost", "8108", "http")
+            // For a local server: new Node("localhost", "8108", "http")
+            new Node("xxx.a1.typesense.net", "443", "https")
         };
-    }, enableHttpCompression: false).BuildServiceProvider();
+    }, enableHttpCompression: true).BuildServiceProvider();
 ```
 
 After that you can get it from the `provider` instance or dependency inject it.
@@ -38,12 +67,11 @@ var schema = new Schema(
     "Addresses",
     new List<Field>
     {
-        new Field("id", FieldType.Int32, false),
-        new Field("houseNumber", FieldType.Int32, false),
-        new Field("accessAddress", FieldType.String, false, true),
-        new Field("metadataNotes", FieldType.String, false, true, false),
+        new Field("house_number", FieldType.Int32, false),
+        new Field("access_address", FieldType.String, false, true),
+        new Field("metadata_notes", FieldType.String, false, true, false),
     },
-    "houseNumber");
+    "house_number");
 
 var createCollectionResult = await typesenseClient.CreateCollection(schema);
 ```
@@ -72,7 +100,7 @@ Update existing collection.
 var updateSchema = new UpdateSchema(new List<UpdateSchemaField>
 {
     // Example deleting existing field.
-    new UpdateSchemaField("metadataNotes", drop: true),
+    new UpdateSchemaField("metadata_notes", drop: true),
     // Example adding a new field.
     new UpdateSchemaField("city", FieldType.String, facet: false, optional: true)
 });
@@ -85,7 +113,7 @@ var updateCollectionResponse = await typesenseClient.UpdateCollection("Addresses
 ```c#
 var address = new Address
 {
-    Id = 1,
+    Id = "1",
     HouseNumber = 2,
     AccessAddress = "Smedgade 25B"
 };
@@ -98,7 +126,7 @@ var createDocumentResult = await typesenseClient.CreateDocument<Address>("Addres
 ```c#
 var address = new Address
 {
-    Id = 1,
+    Id = "1",
     HouseNumber = 2,
     AccessAddress = "Smedgade 25B"
 };
@@ -109,7 +137,7 @@ var upsertResult = await typesenseClient.UpsertDocument<Address>("Addresses", ad
 ## Search document in collection
 
 ```c#
-var query = new SearchParameters("Smed", "accessAddress");
+var query = new SearchParameters("Smed", "access_address");
 var searchResult = await typesenseClient.Search<Address>("Addresses", query);
 ```
 
@@ -129,7 +157,7 @@ Example of using a single query in multi-search.
 ```c#
 var query = new MultiSearchParameters("companies", "Stark", "company_name");
 
-var response = await _client.MultiSearch<Company>(queryOne);
+var response = await _client.MultiSearch<Company>(query);
 ```
 
 
@@ -210,7 +238,7 @@ var retrievedDocument = await typesenseClient.RetrieveDocument<Address>("Address
 ```c#
 var address = new Address
 {
-    Id = 1,
+    Id = "1",
     HouseNumber = 2,
     AccessAddress = "Smedgade 25B"
 };
@@ -227,13 +255,13 @@ var deleteResult = await typesenseClient.DeleteDocument<Address>("Addresses", "1
 ## Update documents using filter
 
 ```c#
-var updateResult = await typesenseClient.UpdateDocuments("Addresses", "houseNumber:=2", { "accessAddress": "Smedgade 25C" });
+var updateResult = await typesenseClient.UpdateDocuments("Addresses", new { access_address = "Smedgade 25C" }, "house_number:=2");
 ```
 
 ## Delete documents using filter
 
 ```c#
-var deleteResult = await typesenseClient.DeleteDocuments("Addresses", "houseNumber:>=3", 100);
+var deleteResult = await typesenseClient.DeleteDocuments("Addresses", "house_number:>=3", 100);
 ```
 
 ## Drop a collection on name
@@ -305,37 +333,47 @@ var scopedSearchKey = typesenseClient.GenerateScopedSearchKey("MainOrParentAPIKe
 
 While Typesense makes it really easy and intuitive to deliver great search results, sometimes you might want to promote certain documents over others. Or, you might want to exclude certain documents from a query's result set.
 
-Using overrides, you can include or exclude specific documents for a given query.
+Using curation sets, you can include or exclude specific documents for a given query. A curation set is created on its own and then attached to one or more collections. Read more [here.](https://typesense.org/docs/latest/api/curation.html)
 
 
-### Upsert
+### Upsert curation set
 
 ```c#
-var searchOverride = new SearchOverride(new List<Include> { new Include("2", 1) }, new Rule("Sul", "exact"));
-var upsertSearchOverrideResponse = await typesenseClient.UpsertSearchOverride("Addresses", "addresses-override", searchOverride);
+var curationSet = new CurationSetSchema([
+    new SearchOverride("addresses-override", new Rule("Sul", "exact"))
+    {
+        Includes = [new Include("2", 1)],
+    }
+]);
+
+var upsertCurationSetResponse = await typesenseClient.UpsertCurationSet("addresses-curation", curationSet);
+
+// Attach the curation set to a collection
+var updateCollectionResponse = await typesenseClient.UpdateCollection(
+    "Addresses", new UpdateSchema(curationSets: ["addresses-curation"]));
 ```
 
-### List all overrides
+### List all curation sets
 
 ```c#
-var listSearchOverrides = await typesenseClient.ListSearchOverrides("Addresses");
+var listCurationSets = await typesenseClient.ListCurationSets();
 ```
 
-### Retrieve overrides
+### Retrieve curation set
 
 ```c#
-var retrieveSearchOverride = await typesenseClient.RetrieveSearchOverride("Addresses", "addresses-override");
+var retrieveCurationSet = await typesenseClient.RetrieveCurationSet("addresses-curation");
 ```
 
-### Delete override
+### Delete curation set
 
 ```c#
-var deletedSearchOverrideResult = await typesenseClient.DeleteSearchOverride("Addresses", "addresses-override");
+var deleteCurationSet = await typesenseClient.DeleteCurationSet("addresses-curation");
 ```
 
 ## Collection alias
 
-An alias is a virtual collection name that points to a real collection. Read more [here.](https://typesense.org/docs/0.21.0/api/collection-alias.html)
+An alias is a virtual collection name that points to a real collection. Read more [here.](https://typesense.org/docs/latest/api/collection-alias.html)
 
 ### Upsert collection alias
 
@@ -358,35 +396,43 @@ var retrieveCollectionAlias = await typesenseClient.RetrieveCollectionAlias("Add
 ### Delete collection alias
 
 ```c#
-var deleteCollectionAlias = await typesenseClient.DeleteCollectionAlias("Addresses_Alias");
+var deleteCollectionAlias = await typesenseClient.DeleteCollectionAlias("Address_Alias");
 ```
 
 ## Synonyms
 
-The synonyms feature allows you to define search terms that should be considered equivalent. For eg: when you define a synonym for sneaker as shoe, searching for sneaker will now return all records with the word shoe in them, in addition to records with the word sneaker. Read more [here.](https://typesense.org/docs/0.21.0/api/synonyms.html#synonyms)
+The synonyms feature allows you to define search terms that should be considered equivalent. For eg: when you define a synonym for sneaker as shoe, searching for sneaker will now return all records with the word shoe in them, in addition to records with the word sneaker. Synonyms are grouped in synonym sets, which you attach to collections. Read more [here.](https://typesense.org/docs/latest/api/synonyms.html)
 
-### Upsert synonym
+### Upsert synonym set
 
 ```c#
-var upsertSynonym = await typesenseClient.UpsertSynonym("Addresses", "Address_Synonym", new SynonymSchema(new List<string> { "Sultan", "Soltan", "Softan" }));
+var upsertSynonymSet = await typesenseClient.UpsertSynonymSet(
+    "addresses-synonyms",
+    new SynonymSetSchema([
+        new SynonymSchema("address-synonym", ["Sultan", "Soltan", "Softan"])
+    ]));
+
+// Attach the synonym set to a collection
+var updateCollectionResponse = await typesenseClient.UpdateCollection(
+    "Addresses", new UpdateSchema(synonymSets: ["addresses-synonyms"]));
 ```
 
-### Retrieve a synonym
+### Retrieve a synonym set
 
 ```c#
-var retrieveSynonym = await typesenseClient.RetrieveSynonym("Addresses", "Address_Synonym");
+var retrieveSynonymSet = await typesenseClient.RetrieveSynonymSet("addresses-synonyms");
 ```
 
-### List all synonyms
+### List all synonym sets
 
 ```c#
-var listSynonyms = await typesenseClient.ListSynonyms("Addresses");
+var listSynonymSets = await typesenseClient.ListSynonymSets();
 ```
 
-### Delete synonym
+### Delete synonym set
 
 ```c#
-var deleteSynonym = await typesenseClient.DeleteSynonym("Addresses", "Address_Synonym");
+var deleteSynonymSet = await typesenseClient.DeleteSynonymSet("addresses-synonyms");
 ```
 
 ## Metrics
@@ -407,7 +453,7 @@ var stats = await typesenseClient.RetrieveStats();
 
 ## Health
 
-Get stats about API endpoints.
+Get the health status of the Typesense server.
 
 ```c#
 var health = await typesenseClient.RetrieveHealth();
@@ -430,7 +476,7 @@ var diskCompactionResponse = await typesenseClient.CompactDisk();
 
 ### Typesense API Errors
 
-Typesense API exceptions in the [Typesense-api-errors](https://typesense.org/docs/0.23.0/api/api-errors.html) spec.
+Typesense API exceptions in the [Typesense-api-errors](https://typesense.org/docs/latest/api/api-errors.html) spec.
 
 | Type                                       | Description                                                                |
 |:-------------------------------------------|:---------------------------------------------------------------------------|
@@ -441,6 +487,27 @@ Typesense API exceptions in the [Typesense-api-errors](https://typesense.org/doc
 | `TypesenseApiConflictException`            | Conflict - When a resource already exists.                                 |
 | `TypesenseApiUnprocessableEntityException` | Unprocessable Entity - Request is well-formed, but cannot be processed.    |
 | `TypesenseApiServiceUnavailableException`  | Service Unavailable - We’re temporarily offline. Please try again later.   |
+
+## Using Typesense with AI coding agents
+
+Coding agents write better Typesense code when they read the current docs instead of relying on training data.
+
+- Add this to your project's `AGENTS.md` (or `CLAUDE.md`, `.cursor/rules`, or your agent's equivalent):
+
+  ```markdown
+  This project uses Typesense through the Typesense .NET client (https://github.com/typesense/typesense-dotnet).
+  - Docs index for agents: https://typesense.org/docs/llms.txt
+  - .NET usage: https://github.com/typesense/typesense-dotnet#readme (the Typesense docs have no .NET code samples)
+  - Use a search-only API key in any client-side code; keep the admin key on the server.
+  ```
+
+- If you use Typesense Cloud, connect your agent to the [Typesense Cloud MCP server](https://typesense.org/docs/guide/typesense-cloud/mcp-server.html) so it can create clusters and collections, import and search data, and manage API keys, within the permissions you grant when you connect it. In Claude Code, add the server:
+
+  ```shell
+  claude mcp add --transport http typesense-cloud https://cloud.typesense.org/mcp/v1
+  ```
+
+  Then open a new Claude Code session, run `/mcp`, select `typesense-cloud`, and choose Authenticate. The guide covers Codex, Cursor, VS Code, ChatGPT, and other MCP clients.
 
 ## Tests
 
