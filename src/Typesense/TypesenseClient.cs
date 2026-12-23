@@ -105,7 +105,7 @@ public class TypesenseClient : ITypesenseClient
     {
         ArgumentNullException.ThrowIfNull(collection);
         // The filter_by is a hack because there is a bug in version v28.0 https://github.com/typesense/typesense/pull/2218
-        return await Delete<TruncateCollectionResponse>($"/collections/{collection}/documents?truncate=true&filter_by=", _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
+        return await Delete<TruncateCollectionResponse>($"/collections/{Uri.EscapeDataString(collection)}/documents?truncate=true&filter_by=", _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
     }
 
     public Task<T> CreateDocument<T>(string collection, string document, CancellationToken ctk = default) where T : class
@@ -152,8 +152,8 @@ public class TypesenseClient : ITypesenseClient
     private Task<T> PostDocuments<T>(string collection, HttpContent httpContent, bool upsert, CancellationToken ctk)
     {
         var path = upsert
-            ? $"/collections/{collection}/documents?action=upsert"
-            : $"/collections/{collection}/documents";
+            ? $"/collections/{Uri.EscapeDataString(collection)}/documents?action=upsert"
+            : $"/collections/{Uri.EscapeDataString(collection)}/documents";
         return Post<T>(path, httpContent, _jsonNameCaseInsensitiveTrue, ctk);
     }
 
@@ -166,7 +166,7 @@ public class TypesenseClient : ITypesenseClient
         ArgumentNullException.ThrowIfNull(searchParameters);
 
         var parameters = CreateUrlParameters(searchParameters);
-        return Get<TResult>($"/collections/{collection}/documents/search?{parameters}", _jsonNameCaseInsensitiveTrue, ctk);
+        return Get<TResult>($"/collections/{Uri.EscapeDataString(collection)}/documents/search?{parameters}", _jsonNameCaseInsensitiveTrue, ctk);
     }
 
     public Task<SearchResult<T>> Search<T>(string collection, SearchParameters searchParameters, CancellationToken ctk = default)
@@ -424,7 +424,7 @@ public class TypesenseClient : ITypesenseClient
         if (string.IsNullOrWhiteSpace(id))
             throw new ArgumentException("cannot be null empty or whitespace", nameof(id));
 
-        return Get<T>($"/collections/{collection}/documents/{id}", _jsonNameCaseInsensitiveTrue, ctk);
+        return Get<T>($"/collections/{Uri.EscapeDataString(collection)}/documents/{Uri.EscapeDataString(id)}", _jsonNameCaseInsensitiveTrue, ctk);
     }
 
     public async Task<T> UpdateDocument<T>(string collection, string id, string document, CancellationToken ctk = default) where T : class
@@ -435,7 +435,7 @@ public class TypesenseClient : ITypesenseClient
             throw new ArgumentException("Cannot be null empty or whitespace", nameof(document));
 
         using var stringContent = GetApplicationJsonStringContent(document);
-        return await Patch<T>($"collections/{collection}/documents/{id}", stringContent, _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
+        return await Patch<T>($"collections/{Uri.EscapeDataString(collection)}/documents/{Uri.EscapeDataString(id)}", stringContent, _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
     }
 
     public async Task<T> UpdateDocument<T>(string collection, string id, T document, CancellationToken ctk = default) where T : class
@@ -445,7 +445,7 @@ public class TypesenseClient : ITypesenseClient
             throw new ArgumentException("Cannot be null empty or whitespace", nameof(collection));
 
         using var jsonContent = JsonContent.Create(document, JsonMediaTypeHeaderValue, _jsonOptionsCamelCaseIgnoreWritingNull);
-        return await Patch<T>($"collections/{collection}/documents/{id}", jsonContent, _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
+        return await Patch<T>($"collections/{Uri.EscapeDataString(collection)}/documents/{Uri.EscapeDataString(id)}", jsonContent, _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
     }
 
     public Task<CollectionResponse> RetrieveCollection(string name, CancellationToken ctk = default)
@@ -453,7 +453,7 @@ public class TypesenseClient : ITypesenseClient
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("cannot be null empty or whitespace", nameof(name));
 
-        return Get<CollectionResponse>($"/collections/{name}", jsonSerializerOptions: null, ctk);
+        return Get<CollectionResponse>($"/collections/{Uri.EscapeDataString(name)}", jsonSerializerOptions: null, ctk);
     }
 
     public Task<List<CollectionResponse>> RetrieveCollections(CancellationToken ctk = default)
@@ -468,7 +468,7 @@ public class TypesenseClient : ITypesenseClient
         if (string.IsNullOrWhiteSpace(documentId))
             throw new ArgumentException("cannot be null empty or whitespace", nameof(documentId));
 
-        return Delete<T>($"/collections/{collection}/documents/{documentId}", _jsonNameCaseInsensitiveTrue, ctk);
+        return Delete<T>($"/collections/{Uri.EscapeDataString(collection)}/documents/{Uri.EscapeDataString(documentId)}", _jsonNameCaseInsensitiveTrue, ctk);
     }
 
     public Task<FilterDeleteResponse> DeleteDocuments(string collection, string filter, int batchSize = 40, CancellationToken ctk = default)
@@ -480,7 +480,7 @@ public class TypesenseClient : ITypesenseClient
         if (batchSize < 0)
             throw new ArgumentException("has to be greater than 0", nameof(batchSize));
 
-        return Delete<FilterDeleteResponse>($"/collections/{collection}/documents?filter_by={Uri.EscapeDataString(filter)}&batch_size={batchSize}", _jsonNameCaseInsensitiveTrue, ctk);
+        return Delete<FilterDeleteResponse>($"/collections/{Uri.EscapeDataString(collection)}/documents?filter_by={Uri.EscapeDataString(filter)}&batch_size={batchSize}", _jsonNameCaseInsensitiveTrue, ctk);
     }
 
     public Task<CollectionResponse> DeleteCollection(string name, bool compactStore = true, CancellationToken ctk = default)
@@ -491,7 +491,7 @@ public class TypesenseClient : ITypesenseClient
         // add compact_store query parameter only on false since it is true by default
         var compactStoreQuery = compactStore ? string.Empty : "?compact_store=false";
 
-        return Delete<CollectionResponse>($"/collections/{name}{compactStoreQuery}", _jsonNameCaseInsensitiveTrue, ctk);
+        return Delete<CollectionResponse>($"/collections/{Uri.EscapeDataString(name)}{compactStoreQuery}", _jsonNameCaseInsensitiveTrue, ctk);
     }
 
     public async Task<UpdateCollectionResponse> UpdateCollection(
@@ -507,7 +507,7 @@ public class TypesenseClient : ITypesenseClient
             JsonMediaTypeHeaderValue,
              _jsonOptionsCamelCaseIgnoreWritingNull);
 
-        return await Patch<UpdateCollectionResponse>($"/collections/{name}", jsonContent, _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
+        return await Patch<UpdateCollectionResponse>($"/collections/{Uri.EscapeDataString(name)}", jsonContent, _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
     }
 
     public async Task<FilterUpdateResponse> UpdateDocuments<T>(string collection, T document, string filter, bool fullUpdate = false, CancellationToken ctk = default)
@@ -521,7 +521,7 @@ public class TypesenseClient : ITypesenseClient
 
         using var jsonContent = JsonContent.Create(document, JsonMediaTypeHeaderValue, fullUpdate ? _jsonSerializerDefault : _jsonOptionsCamelCaseIgnoreWritingNull);
 
-        return await Patch<FilterUpdateResponse>($"collections/{collection}/documents?filter_by={Uri.EscapeDataString(filter)}&action=update", jsonContent, _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
+        return await Patch<FilterUpdateResponse>($"collections/{Uri.EscapeDataString(collection)}/documents?filter_by={Uri.EscapeDataString(filter)}&action=update", jsonContent, _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
     }
 
     public async Task<List<ImportResponse>> ImportDocuments(
@@ -552,7 +552,7 @@ public class TypesenseClient : ITypesenseClient
         if (string.IsNullOrWhiteSpace(collection))
             throw new ArgumentException("cannot be null or whitespace", nameof(collection));
 
-        var path = $"/collections/{collection}/documents/import?batch_size={batchSize}";
+        var path = $"/collections/{Uri.EscapeDataString(collection)}/documents/import?batch_size={batchSize}";
 
         if (remoteEmbeddingBatchSize.HasValue)
             path += $"&remote_embedding_batch_size={remoteEmbeddingBatchSize.Value}";
@@ -659,7 +659,7 @@ public class TypesenseClient : ITypesenseClient
         ArgumentNullException.ThrowIfNull(exportParameters);
 
         var parameters = CreateUrlParameters(exportParameters);
-        var lines = GetLines($"/collections/{collection}/documents/export?{parameters}", ctk).ConfigureAwait(false);
+        var lines = GetLines($"/collections/{Uri.EscapeDataString(collection)}/documents/export?{parameters}", ctk).ConfigureAwait(false);
 
         await foreach (var line in lines)
         {
@@ -723,7 +723,7 @@ public class TypesenseClient : ITypesenseClient
         ArgumentNullException.ThrowIfNull(schema);
 
         using var jsonContent = JsonContent.Create(schema, JsonMediaTypeHeaderValue, _jsonOptionsCamelCaseIgnoreWritingNull);
-        return await Put<CurationSetSchemaResponse>($"/curation_sets/{curationSetName}", jsonContent, _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
+        return await Put<CurationSetSchemaResponse>($"/curation_sets/{Uri.EscapeDataString(curationSetName)}", jsonContent, _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
     }
 
     public Task<CurationSetSchemaResponse> RetrieveCurationSet(string curationSetName, CancellationToken ctk = default)
@@ -731,7 +731,7 @@ public class TypesenseClient : ITypesenseClient
         if (string.IsNullOrWhiteSpace(curationSetName))
             throw new ArgumentException($"{nameof(curationSetName)} cannot be null, empty or whitespace.");
 
-        return Get<CurationSetSchemaResponse>($"/curation_sets/{curationSetName}", _jsonNameCaseInsensitiveTrue, ctk);
+        return Get<CurationSetSchemaResponse>($"/curation_sets/{Uri.EscapeDataString(curationSetName)}", _jsonNameCaseInsensitiveTrue, ctk);
     }
 
     public async Task<ListCurationSetsResponse> ListCurationSets(CancellationToken ctk = default)
@@ -745,7 +745,7 @@ public class TypesenseClient : ITypesenseClient
         if (string.IsNullOrWhiteSpace(curationSetName))
             throw new ArgumentException($"{nameof(curationSetName)} cannot be null, empty or whitespace.");
 
-        return Delete<DeleteCurationSetResponse>($"/curation_sets/{curationSetName}", _jsonNameCaseInsensitiveTrue, ctk);
+        return Delete<DeleteCurationSetResponse>($"/curation_sets/{Uri.EscapeDataString(curationSetName)}", _jsonNameCaseInsensitiveTrue, ctk);
     }
 
     public async Task<CollectionAliasResponse> UpsertCollectionAlias(string aliasName, CollectionAlias collectionAlias, CancellationToken ctk = default)
@@ -756,7 +756,7 @@ public class TypesenseClient : ITypesenseClient
         ArgumentNullException.ThrowIfNull(collectionAlias);
 
         using var jsonContent = JsonContent.Create(collectionAlias, JsonMediaTypeHeaderValue, _jsonOptionsCamelCaseIgnoreWritingNull);
-        return await Put<CollectionAliasResponse>($"/aliases/{aliasName}", jsonContent, _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
+        return await Put<CollectionAliasResponse>($"/aliases/{Uri.EscapeDataString(aliasName)}", jsonContent, _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
     }
 
     public Task<CollectionAliasResponse> RetrieveCollectionAlias(string collection, CancellationToken ctk = default)
@@ -764,7 +764,7 @@ public class TypesenseClient : ITypesenseClient
         if (string.IsNullOrWhiteSpace(collection))
             throw new ArgumentException("cannot be null or whitespace.", nameof(collection));
 
-        return Get<CollectionAliasResponse>($"/aliases/{collection}", _jsonNameCaseInsensitiveTrue, ctk);
+        return Get<CollectionAliasResponse>($"/aliases/{Uri.EscapeDataString(collection)}", _jsonNameCaseInsensitiveTrue, ctk);
     }
 
     public Task<ListCollectionAliasesResponse> ListCollectionAliases(CancellationToken ctk = default)
@@ -777,7 +777,7 @@ public class TypesenseClient : ITypesenseClient
         if (string.IsNullOrWhiteSpace(aliasName))
             throw new ArgumentException("cannot be null or whitespace.", nameof(aliasName));
 
-        return Delete<CollectionAliasResponse>($"/aliases/{aliasName}", _jsonNameCaseInsensitiveTrue, ctk);
+        return Delete<CollectionAliasResponse>($"/aliases/{Uri.EscapeDataString(aliasName)}", _jsonNameCaseInsensitiveTrue, ctk);
     }
 
     public async Task<SynonymSetSchemaResponse> UpsertSynonymSet(string synonymSetName, SynonymSetSchema schema, CancellationToken ctk = default)
@@ -788,7 +788,7 @@ public class TypesenseClient : ITypesenseClient
         ArgumentNullException.ThrowIfNull(schema);
 
         using var jsonContent = JsonContent.Create(schema, JsonMediaTypeHeaderValue, _jsonOptionsCamelCaseIgnoreWritingNull);
-        return await Put<SynonymSetSchemaResponse>($"/synonym_sets/{synonymSetName}", jsonContent, _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
+        return await Put<SynonymSetSchemaResponse>($"/synonym_sets/{Uri.EscapeDataString(synonymSetName)}", jsonContent, _jsonNameCaseInsensitiveTrue, ctk).ConfigureAwait(false);
     }
 
     public Task<SynonymSetSchemaResponse> RetrieveSynonymSet(string synonymSetName, CancellationToken ctk = default)
@@ -796,7 +796,7 @@ public class TypesenseClient : ITypesenseClient
         if (string.IsNullOrWhiteSpace(synonymSetName))
             throw new ArgumentException($"{nameof(synonymSetName)} cannot be null, empty or whitespace.");
 
-        return Get<SynonymSetSchemaResponse>($"/synonym_sets/{synonymSetName}", _jsonNameCaseInsensitiveTrue, ctk);
+        return Get<SynonymSetSchemaResponse>($"/synonym_sets/{Uri.EscapeDataString(synonymSetName)}", _jsonNameCaseInsensitiveTrue, ctk);
     }
 
     public async Task<ListSynonymSetsResponse> ListSynonymSets(CancellationToken ctk = default)
@@ -810,7 +810,7 @@ public class TypesenseClient : ITypesenseClient
         if (string.IsNullOrWhiteSpace(synonymSetName))
             throw new ArgumentException($"{nameof(synonymSetName)} cannot be null, empty or whitespace.");
 
-        return Delete<DeleteSynonymSetResponse>($"/synonym_sets/{synonymSetName}", _jsonNameCaseInsensitiveTrue, ctk);
+        return Delete<DeleteSynonymSetResponse>($"/synonym_sets/{Uri.EscapeDataString(synonymSetName)}", _jsonNameCaseInsensitiveTrue, ctk);
     }
 
     public Task<MetricsResponse> RetrieveMetrics(CancellationToken ctk = default)
